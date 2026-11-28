@@ -1,4 +1,3 @@
-
 name: Clean Asset Filenames
 
 on:
@@ -46,7 +45,7 @@ jobs:
 
           renames = {
               "LosSimpsons": "Los Simpson",
-              "4 Fantásticos": "Los 4 Fantásticos: Primeros pasos",
+              "4 Fantasticos": "Los 4 Fantásticos: Primeros pasos",
           }
 
           folders = sorted(
