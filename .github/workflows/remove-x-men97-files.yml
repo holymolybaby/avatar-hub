@@ -1,0 +1,33 @@
+
+name: Remove X-men97 Prefix Files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Delete files with X-men97_ prefix
+        run: |
+          find assets -type f -name 'X-men97_*' -print -delete
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git status --short assets | grep -q .; then
+            git add -A assets
+            git commit -m "Remove X-men97 prefixed files"
+            git push
+          else
+            echo "No matching files found."
+          fi
