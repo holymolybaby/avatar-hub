@@ -30,9 +30,26 @@ jobs:
 
           def run(args, output=None):
               return subprocess.run(
-                  args, check=True, stdout=output,
+                  args,
+                  check=True,
+                  stdout=output,
                   capture_output=(output is None)
               )
+
+          def old_blob_from_bad(path):
+              return run([
+                  "git", "rev-parse", f"{bad}:{path}"
+              ]).stdout.decode().strip()
+
+          def old_blob(path):
+              return run([
+                  "git", "rev-parse", f"{parent}:{path}"
+              ]).stdout.decode().strip()
+
+          def current_blob(path):
+              return run([
+                  "git", "hash-object", path
+              ]).stdout.decode().strip()
 
           raw = run([
               "git", "diff", "--name-status", "--no-renames",
@@ -48,22 +65,15 @@ jobs:
           while i < len(raw):
               status, path = raw[i], raw[i + 1]
               i += 2
+
               if status == "D":
                   deleted.append(path)
               elif status == "A":
                   added.append(path)
               else:
-                  raise SystemExit(f"Cambio inesperado: {status} {path}")
-
-          def old_blob(path):
-              return run([
-                  "git", "rev-parse", f"{parent}:{path}"
-              ]).stdout.decode().strip()
-
-          def current_blob(path):
-              return run([
-                  "git", "hash-object", path
-              ]).stdout.decode().strip()
+                  raise SystemExit(
+                      f"Cambio inesperado: {status} {path}"
+                  )
 
           old_by_blob = defaultdict(list)
           new_by_blob = defaultdict(list)
@@ -73,11 +83,6 @@ jobs:
 
           for path in added:
               new_by_blob[old_blob_from_bad(path)].append(path)
-
-          def old_blob_from_bad(path):
-              return run([
-                  "git", "rev-parse", f"{bad}:{path}"
-              ]).stdout.decode().strip()
 
           moves = []
           restores = []
@@ -93,66 +98,96 @@ jobs:
                       if current_blob(original) == sha:
                           print(f"YA RESTAURADO: {original}")
                       else:
-                          restores.append((original, sha))
+                          raise SystemExit(
+                              f"CONFLICTO: {original} existe "
+                              "pero tiene otro contenido. "
+                              "No se modificó."
+                          )
+
                   elif os.path.exists(current):
                       moves.append((current, original))
+
                   else:
-                      raise SystemExit(f"No se encuentra: {current}")
+                      raise SystemExit(
+                          f"No se encuentra el archivo: {current}"
+                      )
+
               else:
                   for original in originals:
                       restores.append((original, sha))
 
-          # Move verified files to temporary paths first.
+          # Validar todos los destinos antes de mover archivos.
+          move_sources = {source for source, _ in moves}
+
+          for source, destination in moves:
+              if os.path.exists(destination):
+                  raise SystemExit(
+                      f"Destino ocupado: {destination}"
+                  )
+
+          # Preparar todos los movimientos temporales.
           temporary = []
 
           for index, (source, destination) in enumerate(moves):
               temp = source + f".restore-temp-{index}"
+
               if os.path.exists(temp):
                   raise SystemExit(f"Temporal existente: {temp}")
+
+              temporary.append((source, temp, destination))
+
+          # Mover primero todas las fuentes a temporales.
+          for source, temp, destination in temporary:
               os.rename(source, temp)
-              temporary.append((temp, destination))
 
-          for temp, destination in temporary:
+          # Restaurar los nombres originales.
+          for source, temp, destination in temporary:
               if os.path.exists(destination):
-                  raise SystemExit(f"Destino ocupado: {destination}")
+                  raise SystemExit(
+                      f"Destino ocupado durante restauración: {destination}"
+                  )
               os.rename(temp, destination)
+              print(f"RESTAURADO: {destination}")
 
-          # Recover missing originals without overwriting anything.
+          # Recuperar originales ausentes sin sobrescribir archivos.
           recovered = 0
 
           for original, sha in restores:
-              folder, filename = os.path.split(original)
-              stem, ext = os.path.splitext(filename)
+              if os.path.exists(original):
+                  if current_blob(original) == sha:
+                      print(f"YA RESTAURADO: {original}")
+                      continue
 
-              destination = original
-              if os.path.exists(destination):
-                  destination = os.path.join(
-                      folder, f"{stem} (restored){ext}"
+                  raise SystemExit(
+                      f"CONFLICTO: {original} tiene otro contenido."
                   )
-                  number = 2
-                  while os.path.exists(destination):
-                      destination = os.path.join(
-                          folder, f"{stem} (restored {number}){ext}"
-                      )
-                      number += 1
 
-              with open(destination, "wb") as output:
+              with open(original, "wb") as output:
                   run([
                       "git", "show", f"{parent}:{original}"
                   ], output=output)
 
-              recovered += 1
-              print(f"RECUPERADO: {destination}")
+              if current_blob(original) != sha:
+                  raise SystemExit(
+                      f"Error verificando contenido: {original}"
+                  )
 
+              recovered += 1
+              print(f"RECUPERADO: {original}")
+
+          print("--------------------------------")
           print(f"Renombrados restaurados: {len(moves)}")
           print(f"Archivos recuperados: {recovered}")
+          print("Proceso terminado.")
           PY
 
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A assets/
+
           if git diff --cached --quiet; then
             echo "No hay cambios que guardar."
           else
