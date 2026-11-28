@@ -16,7 +16,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Restore only verified renames
+      - name: Restore filenames safely
         env:
           BAD_COMMIT: 12e0124a655ff9e7a662942b7f2a370b14e56bd1
         run: |
@@ -28,17 +28,23 @@ jobs:
           bad = os.environ["BAD_COMMIT"]
           parent = bad + "^"
 
-          raw = subprocess.run(
-              ["git", "diff", "--name-status", "--no-renames", "-z",
-               parent, bad, "--", "assets"],
-              check=True, capture_output=True
-          ).stdout.decode().split("\0")
+          def run(args, output=None):
+              return subprocess.run(
+                  args, check=True, stdout=output,
+                  capture_output=(output is None)
+              )
+
+          raw = run([
+              "git", "diff", "--name-status", "--no-renames",
+              "-z", parent, bad, "--", "assets"
+          ]).stdout.decode().split("\0")
 
           if raw and raw[-1] == "":
               raw.pop()
 
           deleted, added = [], []
           i = 0
+
           while i < len(raw):
               status, path = raw[i], raw[i + 1]
               i += 2
@@ -47,70 +53,99 @@ jobs:
               elif status == "A":
                   added.append(path)
               else:
-                  raise SystemExit(
-                      f"Cancelado: cambio inesperado {status}: {path}"
-                  )
+                  raise SystemExit(f"Cambio inesperado: {status} {path}")
 
-          def blob(rev, path):
-              return subprocess.run(
-                  ["git", "rev-parse", f"{rev}:{path}"],
-                  check=True, capture_output=True, text=True
-              ).stdout.strip()
+          def old_blob(path):
+              return run([
+                  "git", "rev-parse", f"{parent}:{path}"
+              ]).stdout.decode().strip()
+
+          def current_blob(path):
+              return run([
+                  "git", "hash-object", path
+              ]).stdout.decode().strip()
 
           old_by_blob = defaultdict(list)
           new_by_blob = defaultdict(list)
 
           for path in deleted:
-              old_by_blob[blob(parent, path)].append(path)
+              old_by_blob[old_blob(path)].append(path)
 
           for path in added:
-              new_by_blob[blob(bad, path)].append(path)
+              new_by_blob[old_blob_from_bad(path)].append(path)
+
+          def old_blob_from_bad(path):
+              return run([
+                  "git", "rev-parse", f"{bad}:{path}"
+              ]).stdout.decode().strip()
 
           moves = []
           restores = []
 
-          for sha, old_paths in old_by_blob.items():
-              new_paths = new_by_blob.get(sha, [])
+          for sha, originals in old_by_blob.items():
+              candidates = new_by_blob.get(sha, [])
 
-              if len(old_paths) == 1 and len(new_paths) == 1:
-                  old, new = old_paths[0], new_paths[0]
+              if len(originals) == 1 and len(candidates) == 1:
+                  original = originals[0]
+                  current = candidates[0]
 
-                  if os.path.exists(old):
-                      print(f"CONSERVADO: {old}")
-                  elif not os.path.exists(new):
-                      raise SystemExit(f"Falta el archivo: {new}")
+                  if os.path.exists(original):
+                      if current_blob(original) == sha:
+                          print(f"YA RESTAURADO: {original}")
+                      else:
+                          restores.append((original, sha))
+                  elif os.path.exists(current):
+                      moves.append((current, original))
                   else:
-                      moves.append((new, old))
+                      raise SystemExit(f"No se encuentra: {current}")
               else:
-                  restores.extend(old_paths)
+                  for original in originals:
+                      restores.append((original, sha))
 
-          temps = []
-          for n, (src, dst) in enumerate(moves):
-              temp = src + f".restore-temp-{n}"
+          # Move verified files to temporary paths first.
+          temporary = []
+
+          for index, (source, destination) in enumerate(moves):
+              temp = source + f".restore-temp-{index}"
               if os.path.exists(temp):
                   raise SystemExit(f"Temporal existente: {temp}")
-              os.rename(src, temp)
-              temps.append((temp, dst))
+              os.rename(source, temp)
+              temporary.append((temp, destination))
 
-          for temp, dst in temps:
-              if os.path.exists(dst):
-                  raise SystemExit(f"Destino ocupado: {dst}")
-              os.rename(temp, dst)
+          for temp, destination in temporary:
+              if os.path.exists(destination):
+                  raise SystemExit(f"Destino ocupado: {destination}")
+              os.rename(temp, destination)
 
-          restored = 0
-          for path in restores:
-              if not os.path.exists(path):
-                  with open(path, "wb") as output:
-                      subprocess.run(
-                          ["git", "show", f"{parent}:{path}"],
-                          check=True, stdout=output
+          # Recover missing originals without overwriting anything.
+          recovered = 0
+
+          for original, sha in restores:
+              folder, filename = os.path.split(original)
+              stem, ext = os.path.splitext(filename)
+
+              destination = original
+              if os.path.exists(destination):
+                  destination = os.path.join(
+                      folder, f"{stem} (restored){ext}"
+                  )
+                  number = 2
+                  while os.path.exists(destination):
+                      destination = os.path.join(
+                          folder, f"{stem} (restored {number}){ext}"
                       )
-                  restored += 1
-              else:
-                  print(f"CONSERVADO: {path}")
+                      number += 1
+
+              with open(destination, "wb") as output:
+                  run([
+                      "git", "show", f"{parent}:{original}"
+                  ], output=output)
+
+              recovered += 1
+              print(f"RECUPERADO: {destination}")
 
           print(f"Renombrados restaurados: {len(moves)}")
-          print(f"Originales recuperados: {restored}")
+          print(f"Archivos recuperados: {recovered}")
           PY
 
       - name: Commit and push
