@@ -1,5 +1,5 @@
 
-name: Remove X-men97 Prefix Files
+name: Clean Asset Filenames
 
 on:
   workflow_dispatch:
@@ -15,9 +15,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Delete files with X-men97_ prefix
+      - name: Delete obsolete filename variants
         run: |
-          find assets -type f -name 'X-men97_*' -print -delete
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("assets")
+          deleted = []
+
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+
+              name = path.name
+
+              if (
+                  name.startswith("X-men97_")
+                  or re.search(r"\d+(?=\.[^.]+$)", name)
+              ):
+                  print(f"Deleting: {path}")
+                  path.unlink()
+                  deleted.append(str(path))
+
+          print(f"Total de archivos eliminados: {len(deleted)}")
+          PY
 
       - name: Commit changes
         run: |
@@ -26,7 +48,7 @@ jobs:
 
           if git status --short assets | grep -q .; then
             git add -A assets
-            git commit -m "Remove X-men97 prefixed files"
+            git commit -m "Clean obsolete asset filenames"
             git push
           else
             echo "No matching files found."
