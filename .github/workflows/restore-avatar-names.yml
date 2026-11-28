@@ -10,81 +10,117 @@ permissions:
 jobs:
   restore:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Restore previous filenames
+      - name: Restore only verified renames
         env:
           BAD_COMMIT: 12e0124a655ff9e7a662942b7f2a370b14e56bd1
         run: |
           python3 <<'PY'
-          import subprocess
-          import sys
           import os
+          import subprocess
+          from collections import defaultdict
 
-          commit = os.environ["BAD_COMMIT"]
+          bad = os.environ["BAD_COMMIT"]
+          parent = bad + "^"
 
-          result = subprocess.run(
-              ["git", "diff", "--name-status", "-M", "-z",
-               f"{commit}^", commit, "--", "assets"],
-              capture_output=True, check=True
-          )
+          raw = subprocess.run(
+              ["git", "diff", "--name-status", "--no-renames", "-z",
+               parent, bad, "--", "assets"],
+              check=True, capture_output=True
+          ).stdout.decode().split("\0")
 
-          parts = result.stdout.decode().split("\0")
-          parts = parts[:-1] if parts[-1] == "" else parts
+          if raw and raw[-1] == "":
+              raw.pop()
 
-          renames = []
+          deleted, added = [], []
           i = 0
-
-          while i < len(parts):
-              status = parts[i]
-              i += 1
-
-              if not status.startswith("R"):
+          while i < len(raw):
+              status, path = raw[i], raw[i + 1]
+              i += 2
+              if status == "D":
+                  deleted.append(path)
+              elif status == "A":
+                  added.append(path)
+              else:
                   raise SystemExit(
-                      f"Cancelado: cambio inesperado ({status}). "
-                      "No se modificó ningún archivo."
+                      f"Cancelado: cambio inesperado {status}: {path}"
                   )
 
-              old_path = parts[i]
-              new_path = parts[i + 1]
-              i += 2
-              renames.append((new_path, old_path))
+          def blob(rev, path):
+              return subprocess.run(
+                  ["git", "rev-parse", f"{rev}:{path}"],
+                  check=True, capture_output=True, text=True
+              ).stdout.strip()
 
-          if not renames:
-              raise SystemExit("No se encontraron renombrados.")
+          old_by_blob = defaultdict(list)
+          new_by_blob = defaultdict(list)
 
-          # Comprobar que los nombres originales estén disponibles.
-          for current, original in renames:
-              if not os.path.exists(current):
-                  raise SystemExit(f"No se encuentra: {current}")
-              if os.path.exists(original):
-                  raise SystemExit(f"Ya existe el destino: {original}")
+          for path in deleted:
+              old_by_blob[blob(parent, path)].append(path)
 
-          # Primero mover a nombres temporales para evitar colisiones.
-          temporary = []
+          for path in added:
+              new_by_blob[blob(bad, path)].append(path)
 
-          for index, (current, original) in enumerate(renames):
-              temp = current + f".restore-temp-{index}"
+          moves = []
+          restores = []
+
+          for sha, old_paths in old_by_blob.items():
+              new_paths = new_by_blob.get(sha, [])
+
+              if len(old_paths) == 1 and len(new_paths) == 1:
+                  old, new = old_paths[0], new_paths[0]
+
+                  if os.path.exists(old):
+                      print(f"CONSERVADO: {old}")
+                  elif not os.path.exists(new):
+                      raise SystemExit(f"Falta el archivo: {new}")
+                  else:
+                      moves.append((new, old))
+              else:
+                  restores.extend(old_paths)
+
+          temps = []
+          for n, (src, dst) in enumerate(moves):
+              temp = src + f".restore-temp-{n}"
               if os.path.exists(temp):
-                  raise SystemExit(f"Ya existe el temporal: {temp}")
-              subprocess.run(["git", "mv", "--", current, temp], check=True)
-              temporary.append((temp, original))
+                  raise SystemExit(f"Temporal existente: {temp}")
+              os.rename(src, temp)
+              temps.append((temp, dst))
 
-          for temp, original in temporary:
-              subprocess.run(["git", "mv", "--", temp, original], check=True)
+          for temp, dst in temps:
+              if os.path.exists(dst):
+                  raise SystemExit(f"Destino ocupado: {dst}")
+              os.rename(temp, dst)
 
-          print(f"Restaurados {len(renames)} nombres.")
+          restored = 0
+          for path in restores:
+              if not os.path.exists(path):
+                  with open(path, "wb") as output:
+                      subprocess.run(
+                          ["git", "show", f"{parent}:{path}"],
+                          check=True, stdout=output
+                      )
+                  restored += 1
+              else:
+                  print(f"CONSERVADO: {path}")
+
+          print(f"Renombrados restaurados: {len(moves)}")
+          print(f"Originales recuperados: {restored}")
           PY
 
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/
-          git commit -m "Restore original avatar filenames"
-          git push origin HEAD:main
+          git add -A assets/
+          if git diff --cached --quiet; then
+            echo "No hay cambios que guardar."
+          else
+            git commit -m "Safely restore avatar filenames"
+            git push origin HEAD:main
+          fi
