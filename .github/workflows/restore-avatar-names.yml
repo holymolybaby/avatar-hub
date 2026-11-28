@@ -1,0 +1,90 @@
+
+name: Restore Avatar Names
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore previous filenames
+        env:
+          BAD_COMMIT: 12e0124a655ff9e7a662942b7f2a370b14e56bd1
+        run: |
+          python3 <<'PY'
+          import subprocess
+          import sys
+          import os
+
+          commit = os.environ["BAD_COMMIT"]
+
+          result = subprocess.run(
+              ["git", "diff", "--name-status", "-M", "-z",
+               f"{commit}^", commit, "--", "assets"],
+              capture_output=True, check=True
+          )
+
+          parts = result.stdout.decode().split("\0")
+          parts = parts[:-1] if parts[-1] == "" else parts
+
+          renames = []
+          i = 0
+
+          while i < len(parts):
+              status = parts[i]
+              i += 1
+
+              if not status.startswith("R"):
+                  raise SystemExit(
+                      f"Cancelado: cambio inesperado ({status}). "
+                      "No se modificó ningún archivo."
+                  )
+
+              old_path = parts[i]
+              new_path = parts[i + 1]
+              i += 2
+              renames.append((new_path, old_path))
+
+          if not renames:
+              raise SystemExit("No se encontraron renombrados.")
+
+          # Comprobar que los nombres originales estén disponibles.
+          for current, original in renames:
+              if not os.path.exists(current):
+                  raise SystemExit(f"No se encuentra: {current}")
+              if os.path.exists(original):
+                  raise SystemExit(f"Ya existe el destino: {original}")
+
+          # Primero mover a nombres temporales para evitar colisiones.
+          temporary = []
+
+          for index, (current, original) in enumerate(renames):
+              temp = current + f".restore-temp-{index}"
+              if os.path.exists(temp):
+                  raise SystemExit(f"Ya existe el temporal: {temp}")
+              subprocess.run(["git", "mv", "--", current, temp], check=True)
+              temporary.append((temp, original))
+
+          for temp, original in temporary:
+              subprocess.run(["git", "mv", "--", temp, original], check=True)
+
+          print(f"Restaurados {len(renames)} nombres.")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/
+          git commit -m "Restore original avatar filenames"
+          git push origin HEAD:main
