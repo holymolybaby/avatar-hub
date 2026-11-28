@@ -27,11 +27,9 @@ jobs:
           import os
           import re
           import unicodedata
-          from collections import defaultdict
 
           ROOT = "assets"
           changes = []
-          destinations = defaultdict(list)
 
           def compact(text):
               text = unicodedata.normalize("NFKD", text)
@@ -64,6 +62,7 @@ jobs:
               text = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", text)
               return text
 
+          # Calculate desired names without modifying anything.
           for current, dirs, files in os.walk(ROOT):
               for filename in files:
                   old_path = os.path.join(current, filename)
@@ -77,10 +76,6 @@ jobs:
                       stem.strip(), folder
                   )
 
-                  # Convert attached duplicate numbers:
-                  # Gojo2 -> Gojo (2)
-                  # Gojo3 -> Gojo (3)
-                  # Gojo1 -> Gojo
                   match = re.match(r"^(.*?)([0-9]+)$", new_stem)
 
                   if match:
@@ -104,42 +99,50 @@ jobs:
                   if old_path != new_path:
                       changes.append((old_path, new_path))
 
-                  destinations[new_path.casefold()].append(
-                      (old_path, new_path)
+          # Reserve names belonging to files that will not move.
+          source_paths = {old for old, new in changes}
+
+          occupied = {
+              os.path.join(current, filename).casefold()
+              for current, dirs, files in os.walk(ROOT)
+              for filename in files
+              if os.path.join(current, filename) not in source_paths
+          }
+
+          # Resolve conflicts without overwriting existing files.
+          resolved = []
+
+          for old, desired in sorted(changes):
+              folder, filename = os.path.split(desired)
+              stem, ext = os.path.splitext(filename)
+
+              candidate = desired
+              number = 2
+
+              while (
+                  candidate.casefold() in occupied
+                  or os.path.exists(candidate)
+              ):
+                  candidate = os.path.join(
+                      folder, f"{stem} ({number}){ext}"
                   )
+                  number += 1
+
+              occupied.add(candidate.casefold())
+              resolved.append((old, candidate))
+
+          changes = resolved
 
           print("=== PROPOSED RENAMES ===")
-          for old, new in sorted(changes):
-              print(f"{old} -> {new}")
-
-          old_paths = {old for old, new in changes}
-          collisions = []
-
-          for entries in destinations.values():
-              if len(entries) > 1:
-                  collisions.append(
-                      ("Multiple files target the same name", entries)
-                  )
 
           for old, new in changes:
-              if os.path.exists(new) and new not in old_paths:
-                  collisions.append(
-                      ("Destination already exists", [(old, new)])
-                  )
-
-          if collisions:
-              print("\nERROR: COLLISIONS FOUND. NOTHING WAS RENAMED.")
-              for reason, entries in collisions:
-                  print(reason)
-                  for old, new in entries:
-                      print(f"  {old} -> {new}")
-              raise SystemExit(1)
+              print(f"{old} -> {new}")
 
           if not changes:
               print("No files need renaming.")
               raise SystemExit(0)
 
-          # First move every source to a temporary name.
+          # Move all sources to temporary names first.
           temporary = []
 
           for index, (old, new) in enumerate(changes):
@@ -147,11 +150,15 @@ jobs:
               os.rename(old, temp)
               temporary.append((temp, new))
 
-          # Then move temporary files to their final names.
+          # Move temporary files to their final names.
           for temp, new in temporary:
+              if os.path.exists(new):
+                  raise RuntimeError(
+                      f"Destination unexpectedly exists: {new}"
+                  )
               os.rename(temp, new)
 
-          print(f"\nSUCCESS: {len(changes)} files renamed.")
+          print(f"SUCCESS: {len(changes)} files renamed.")
           PY
 
       - name: Commit and push changes
@@ -165,3 +172,4 @@ jobs:
             git commit -m "Rename avatar files"
             git push
           fi
+
