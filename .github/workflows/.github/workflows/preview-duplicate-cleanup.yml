@@ -1,0 +1,141 @@
+
+name: Preview Duplicate Cleanup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find verified duplicate candidates
+        env:
+          BAD_COMMIT: 12e0124a655ff9e7a662942b7f2a370b14e56bd1
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          import subprocess
+          from collections import defaultdict
+
+          bad = os.environ["BAD_COMMIT"]
+          parent = bad + "^"
+
+          def git(*args):
+              return subprocess.run(
+                  ["git", *args],
+                  check=True,
+                  stdout=subprocess.PIPE
+              ).stdout
+
+          def blob_at(revision, path):
+              return git("rev-parse", f"{revision}:{path}").decode().strip()
+
+          def current_blob(path):
+              return git("hash-object", path).decode().strip()
+
+          raw = git(
+              "diff", "--name-status", "--no-renames", "-z",
+              parent, bad, "--", "assets"
+          ).decode().split("\0")
+
+          if raw and raw[-1] == "":
+              raw.pop()
+
+          deleted = []
+          added = []
+          i = 0
+
+          while i < len(raw):
+              status, path = raw[i], raw[i + 1]
+              i += 2
+              if status == "D":
+                  deleted.append(path)
+              elif status == "A":
+                  added.append(path)
+              else:
+                  raise SystemExit(f"Cambio inesperado: {status} {path}")
+
+          originals_by_hash = defaultdict(list)
+
+          for path in deleted:
+              originals_by_hash[blob_at(parent, path)].append(path)
+
+          candidates = []
+          skipped = []
+
+          numbered = re.compile(
+              r" \((?:[2-9]|[1-9][0-9]+)\)(?=\.[^.]+$)"
+          )
+
+          for duplicate in added:
+              if not numbered.search(duplicate):
+                  continue
+
+              if not os.path.isfile(duplicate):
+                  skipped.append((duplicate, "no existe actualmente"))
+                  continue
+
+              sha = blob_at(bad, duplicate)
+              originals = originals_by_hash.get(sha, [])
+
+              if len(originals) != 1:
+                  skipped.append((duplicate, "original ausente o ambiguo"))
+                  continue
+
+              original = originals[0]
+
+              if not os.path.isfile(original):
+                  skipped.append((duplicate, "no existe el original"))
+                  continue
+
+              if current_blob(duplicate) != sha:
+                  skipped.append((duplicate, "el contenido de la copia cambió"))
+                  continue
+
+              if current_blob(original) != sha:
+                  skipped.append((duplicate, "el contenido del original no coincide"))
+                  continue
+
+              candidates.append((duplicate, original))
+
+          lines = [
+              "# Informe de duplicados",
+              "",
+              "**REVISIÓN SOLAMENTE: no se modificó ni eliminó ningún archivo.**",
+              "",
+              f"Copias verificadas: {len(candidates)}",
+              ""
+          ]
+
+          if candidates:
+              lines += [
+                  "| Copia candidata | Original que se conserva |",
+                  "|---|---|"
+              ]
+              for duplicate, original in candidates:
+                  lines.append(f"| `{duplicate}` | `{original}` |")
+          else:
+              lines.append("No se encontraron copias que cumplan todos los criterios.")
+
+          lines += ["", f"Archivos omitidos: {len(skipped)}"]
+
+          for path, reason in skipped:
+              lines.append(f"- `{path}` — {reason}")
+
+          report = "\n".join(lines) + "\n"
+          print(report)
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write(report)
+          PY
