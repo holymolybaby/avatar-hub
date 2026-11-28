@@ -32,6 +32,23 @@ jobs:
               text = "".join(c for c in text if not unicodedata.combining(c))
               return re.sub(r"[^a-z0-9]", "", text.lower())
 
+          def remove_collection_prefix(stem, folder):
+              target = compact(folder)
+              if not target:
+                  return stem
+
+              normalized = ""
+              for index, char in enumerate(stem):
+                  normalized += compact(char)
+                  if normalized == target:
+                      remainder = stem[index + 1:]
+                      remainder = re.sub(r"^[\s._-]+", "", remainder)
+                      return remainder if remainder.strip() else stem
+                  if not target.startswith(normalized):
+                      break
+
+              return stem
+
           def split_camel(text):
               text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
               text = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", text)
@@ -46,27 +63,14 @@ jobs:
                       continue
 
                   folder = os.path.basename(current)
-                  folder_key = compact(folder)
                   new_stem = stem.strip()
 
-                  while folder_key and compact(new_stem).startswith(folder_key):
-                      remainder = new_stem
-                      while remainder and not remainder[0].isalnum():
-                          remainder = remainder[1:]
-
-                      if not compact(remainder) or compact(remainder) == compact(new_stem):
-                          break
-                      new_stem = remainder
-
-                  match = re.match(r"^(.*?)(\d+)$", new_stem)
-                  if match and int(match.group(2)) >= 2:
-                      new_stem = f"{match.group(1).rstrip()} ({int(match.group(2))})"
-
+                  new_stem = remove_collection_prefix(new_stem, folder)
                   new_stem = split_camel(new_stem)
                   new_stem = re.sub(r"[_-]+", " ", new_stem)
                   new_stem = re.sub(r"\s+", " ", new_stem).strip()
-                  new_name = new_stem + ext
 
+                  new_name = new_stem + ext
                   new_path = os.path.join(current, new_name)
                   destinations[new_path].append(old_path)
 
