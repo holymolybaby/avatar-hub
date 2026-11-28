@@ -1,0 +1,95 @@
+
+name: Preview asset renames
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Preview proposed filenames
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import unicodedata
+          from collections import defaultdict
+
+          ROOT = "assets"
+          changes = []
+          destinations = defaultdict(list)
+
+          def compact(text):
+              text = unicodedata.normalize("NFKD", text)
+              text = "".join(c for c in text if not unicodedata.combining(c))
+              return re.sub(r"[^a-z0-9]", "", text.lower())
+
+          def split_camel(text):
+              text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+              text = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", text)
+              return text
+
+          for current, dirs, files in os.walk(ROOT):
+              for filename in files:
+                  old_path = os.path.join(current, filename)
+                  stem, ext = os.path.splitext(filename)
+
+                  if not ext:
+                      continue
+
+                  folder = os.path.basename(current)
+                  folder_key = compact(folder)
+                  new_stem = stem.strip()
+
+                  while folder_key and compact(new_stem).startswith(folder_key):
+                      remainder = new_stem
+                      while remainder and not remainder[0].isalnum():
+                          remainder = remainder[1:]
+
+                      if not compact(remainder) or compact(remainder) == compact(new_stem):
+                          break
+                      new_stem = remainder
+
+                  match = re.match(r"^(.*?)(\d+)$", new_stem)
+                  if match and int(match.group(2)) >= 2:
+                      new_stem = f"{match.group(1).rstrip()} ({int(match.group(2))})"
+
+                  new_stem = split_camel(new_stem)
+                  new_stem = re.sub(r"[_-]+", " ", new_stem)
+                  new_stem = re.sub(r"\s+", " ", new_stem).strip()
+                  new_name = new_stem + ext
+
+                  new_path = os.path.join(current, new_name)
+                  destinations[new_path].append(old_path)
+
+                  if old_path != new_path:
+                      changes.append((old_path, new_path))
+
+          print("=== PREVIEW: NO FILES WERE MODIFIED ===")
+          print(f"Files to rename: {len(changes)}")
+
+          for old, new in sorted(changes):
+              print(f"{old}  ->  {new}")
+
+          collisions = [
+              path for path, sources in destinations.items()
+              if len(sources) > 1
+          ]
+
+          if collisions:
+              print("\n=== POSSIBLE NAME COLLISIONS ===")
+              for path in sorted(collisions):
+                  print(path)
+                  for source in destinations[path]:
+                      print("  from:", source)
+
+          print("\n=== END OF PREVIEW ===")
+          PY
