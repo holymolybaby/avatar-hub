@@ -29,29 +29,46 @@ jobs:
 
           def compact(text):
               text = unicodedata.normalize("NFKD", text)
-              text = "".join(c for c in text if not unicodedata.combining(c))
+              text = "".join(
+                  c for c in text
+                  if not unicodedata.combining(c)
+              )
               return re.sub(r"[^a-z0-9]", "", text.lower())
 
-          def remove_collection_prefix(stem, folder):
+          def remove_collection_name(stem, folder):
               target = compact(folder)
+
               if not target:
                   return stem
 
-              normalized = ""
+              accumulated = ""
+
               for index, char in enumerate(stem):
-                  normalized += compact(char)
-                  if normalized == target:
+                  accumulated += compact(char)
+
+                  if accumulated == target:
                       remainder = stem[index + 1:]
-                      remainder = re.sub(r"^[\s._-]+", "", remainder)
-                      return remainder if remainder.strip() else stem
-                  if not target.startswith(normalized):
+                      remainder = re.sub(
+                          r"^[\s._-]+", "", remainder
+                      )
+
+                      if remainder.strip():
+                          return remainder
+
+                      return stem
+
+                  if not target.startswith(accumulated):
                       break
 
               return stem
 
           def split_camel(text):
-              text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
-              text = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", text)
+              text = re.sub(
+                  r"([a-z])([A-Z])", r"\1 \2", text
+              )
+              text = re.sub(
+                  r"([A-Z])([A-Z][a-z])", r"\1 \2", text
+              )
               return text
 
           for current, dirs, files in os.walk(ROOT):
@@ -63,25 +80,49 @@ jobs:
                       continue
 
                   folder = os.path.basename(current)
-                  new_stem = stem.strip()
 
-                  new_stem = remove_collection_prefix(new_stem, folder)
+                  # Remove the collection name from the filename.
+                  new_stem = remove_collection_name(
+                      stem.strip(), folder
+                  )
+
+                  # Convert attached duplicate numbers.
+                  match = re.match(
+                      r"^(.*?)(\d+)$", new_stem
+                  )
+
+                  if match:
+                      base = match.group(1).rstrip()
+                      number = int(match.group(2))
+
+                      if number == 1:
+                          new_stem = base
+                      elif number >= 2:
+                          new_stem = f"{base} ({number})"
+
+                  # Separate character names.
                   new_stem = split_camel(new_stem)
-                  new_stem = re.sub(r"[_-]+", " ", new_stem)
-                  new_stem = re.sub(r"\s+", " ", new_stem).strip()
+
+                  new_stem = re.sub(
+                      r"[_-]+", " ", new_stem
+                  )
+                  new_stem = re.sub(
+                      r"\s+", " ", new_stem
+                  ).strip()
 
                   new_name = new_stem + ext
                   new_path = os.path.join(current, new_name)
+
                   destinations[new_path].append(old_path)
 
                   if old_path != new_path:
                       changes.append((old_path, new_path))
 
-          print("=== PREVIEW: NO FILES WERE MODIFIED ===")
+          print("=== PREVIEW: NO FILES MODIFIED ===")
           print(f"Files to rename: {len(changes)}")
 
           for old, new in sorted(changes):
-              print(f"{old}  ->  {new}")
+              print(f"{old} -> {new}")
 
           collisions = [
               path for path, sources in destinations.items()
