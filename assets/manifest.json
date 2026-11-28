@@ -1,0 +1,300 @@
+{
+  "updatedAt": "2026-10-25",
+  "styles": [
+    {
+      "style": "IconsStyle",
+      "franchises": [
+        {
+          "franchise": "Black Clover",
+          "files": [
+            "Asta (Berserker).webp",
+            "Asta (Unite).webp"
+          ]
+        },
+        {
+          "franchise": "Naruto Shippuden",
+          "files": [
+            "NarutoShippuden_NarutoUzumaki.webp"
+          ]
+        },
+        {
+          "franchise": "Naruto",
+          "files": [
+            "Naruto_NarutoUzumaki.webp",
+            "Naruto_NarutoUzumaki2.webp"
+          ]
+        }
+      ]
+    },
+    {
+      "style": "MangaStyle",
+      "franchises": [
+        {
+          "franchise": "Black Clover",
+          "files": [
+            "Asta (Berserker).webp",
+            "Asta (Demon).webp",
+            "Asta (Demon)2.webp",
+            "Asta (Unite).webp",
+            "Asta (Unite)2.webp",
+            "Asta.webp",
+            "Asta2.webp",
+            "Asta3.webp",
+            "Noelle (Valkyrie).webp",
+            "Noelle (Valkyrie)2.webp",
+            "Noelle.webp",
+            "Noelle2.webp",
+            "Yuno (Elf).webp",
+            "Yuno.webp",
+            "Yuno2.webp"
+          ]
+        },
+        {
+          "franchise": "Jujutsu Kaisen",
+          "files": [
+            "Gojo.webp",
+            "Gojo2.webp",
+            "Gojo3.webp",
+            "Itadori.webp",
+            "Itadori2.webp",
+            "Itadori3.webp",
+            "Itadori4.webp",
+            "Itadori5.webp",
+            "Megumin.webp",
+            "Megumin2.webp"
+          ]
+        },
+        {
+          "franchise": "Naruto Shippuden",
+          "files": [
+            "Itachi Uchiha.webp",
+            "Itachi Uchiha2.webp",
+            "Konan.webp",
+            "Nagato.webp",
+            "Naruto.webp",
+            "Pain.webp",
+            "Pain2.webp",
+            "Pain3.webp",
+            "Sasuke Uchiha.webp",
+            "Sasuke Uchiha2.webp",
+            "Sasuke Uchiha3.webp",
+            "Shikamaru.webp"
+          ]
+        },
+        {
+          "franchise": "Naruto",
+          "files": [
+            "Gaara.webp",
+            "Gaara2.webp",
+            "Gaara3.webp",
+            "Hinata.webp",
+            "Hinata2.webp",
+            "Kiba.webp",
+            "Naruto Uzumaki.webp",
+            "Neji.webp",
+            "Neji2.webp",
+            "Rock Lee.webp",
+            "Rock Lee2.webp",
+            "Rock Lee3.webp",
+            "Sakura.webp",
+            "Sakura2.webp",
+            "Sasuke Uchiha.webp",
+            "Sasuke Uchiha2.webp",
+            "Shikamaru.webp"
+          ]
+        },
+        {
+          "franchise": "TokyoGhoul",
+          "files": [
+            "Kaneki Ken.webp",
+            "Kaneki Ken2.webp",
+            "Kaneki Ken3.webp",
+            "Touka.webp"
+          ]
+        }
+      ]
+    },
+    {
+      "style": "NetflixStyle",
+      "franchises": [
+        {
+          "franchise": "LosSimpsons",
+          "files": [
+            "Abuelo Simpson.webp",
+            "Ayudante de Santa.webp",
+            "Bart Simpson.webp",
+            "Bob Patiño.webp",
+            "Director Skinner.webp",
+            "Homero Simpson.webp",
+            "Jefe Gorgory.webp",
+            "Krusty el Payaso.webp",
+            "Lisa Simpson.webp",
+            "Maggie Simpson.webp",
+            "Marge Simpson.webp",
+            "Milhouse Van Houten.webp",
+            "Moe Szyslak.webp",
+            "Ned Flanders.webp",
+            "Nelson Muntz.webp",
+            "Patty Bouvier.webp",
+            "Selma Bouvier.webp",
+            "Sr. Burns.webp",
+            "Waylon Smithers.webp"
+          ]
+        },
+        {
+          "franchise": "Naruto Shippuden",
+          "files": [
+            "NarutoShippuden_AnkoMitarashi.webp",
+            "NarutoShippuden_AsumaSarutobi.webp",
+            "NarutoShippuden_Baki.webp",
+            "NarutoShippuden_ChojiAkimichi.webp",
+            "NarutoShippuden_Deidara.webp",
+            "NarutoShippuden_Gaara.webp",
+            "NarutoShippuden_Hidan.webp",
+            "NarutoShippuden_HinataHyuga.webp",
+            "NarutoShippuden_InoYamanaka.webp",
+            "NarutoShippuden_ItachiUchiha.webp",
+            "NarutoShippuden_Jiraiya.webp",
+            "NarutoShippuden_KabutoYakushi.webp",
+            "NarutoShippuden_KakashiHatake.webp",
+            "NarutoShippuden_Kankuro.webp",
+            "NarutoShippuden_KibaInuzuka.webp",
+            "NarutoShippuden_KisameHoshigaki.webp",
+            "NarutoShippuden_KurenaiYuhi.webp",
+            "NarutoShippuden_MightGuy.webp",
+            "NarutoShippuden_NarutoUzumaki.webp",
+            "NarutoShippuden_NejiHyuga.webp",
+            "NarutoShippuden_Orochimaru.webp",
+            "NarutoShippuden_RockLee.webp",
+            "NarutoShippuden_Sai.webp",
+            "NarutoShippuden_SakuraHaruno.webp",
+            "NarutoShippuden_Sasori1.webp",
+            "NarutoShippuden_Sasori2.webp",
+            "NarutoShippuden_SasukeUchiha.webp",
+            "NarutoShippuden_ShikamaruNara.webp",
+            "NarutoShippuden_ShinoAburame.webp",
+            "NarutoShippuden_Temari.webp",
+            "NarutoShippuden_Tsunade.webp",
+            "NarutoShippuden_Yamato.webp"
+          ]
+        },
+        {
+          "franchise": "One Piece",
+          "files": [
+            "OnePiece_Brook.webp",
+            "OnePiece_Franky.webp",
+            "OnePiece_GoingMerry.webp",
+            "OnePiece_Jinbe.webp",
+            "OnePiece_MonkeyDLuffy1.webp",
+            "OnePiece_MonkeyDLuffy2.webp",
+            "OnePiece_Nami.webp",
+            "OnePiece_NicoRobin.webp",
+            "OnePiece_RoronoaZoro.webp",
+            "OnePiece_Sanji.webp",
+            "OnePiece_ThousandSunny.webp",
+            "OnePiece_TonyTonyChopper.webp",
+            "OnePiece_Usopp.webp"
+          ]
+        },
+        {
+          "franchise": "Soul Eater",
+          "files": [
+            "Blair (gato).webp",
+            "Blair.webp",
+            "Crona.webp",
+            "Death the Kid .webp",
+            "Eruka (rana).webp",
+            "Eruka.webp",
+            "Excalibur.webp",
+            "Franken Stein (1).webp",
+            "Franken Stein (2).webp",
+            "Jack the Ripper.webp",
+            "Liz Thompson.webp",
+            "Maka Albarn (1).webp",
+            "Maka Albarn (2).webp",
+            "Medusa Gorgon (1).webp",
+            "Medusa Gorgon (2).webp",
+            "Mizune (fusión 3 cuerpos).webp",
+            "Mizune (fusión 5 cuerpos).webp",
+            "Ox Ford.webp",
+            "Patricia Thompson.webp",
+            "Shinigami.webp",
+            "Sid Barrett (1).webp",
+            "Sid Barrett (2).webp",
+            "Soul Evans (1).webp",
+            "Soul Evans (2).webp",
+            "Spirit Albarn.webp",
+            "Tsubaki.webp"
+          ]
+        },
+        {
+          "franchise": "X-Men 97",
+          "files": [
+            "Black Widow.webp",
+            "Cyclops3.webp",
+            "Danger.webp",
+            "Deadpool.webp",
+            "Dr. Octopus.webp",
+            "Hulk.webp",
+            "Morph3.webp",
+            "Phoenix3.webp",
+            "Storm3.webp",
+            "Sunspot2.webp",
+            "The Thing.webp",
+            "Thor.webp",
+            "Wolverine2.webp",
+            "Wolverine4.webp",
+            "X-men97_Archangel.webp",
+            "X-men97_Banshee.webp",
+            "X-men97_Bastion.webp",
+            "X-men97_Beast.webp",
+            "X-men97_Bishop.webp",
+            "X-men97_Blob.webp",
+            "X-men97_Cable.webp",
+            "X-men97_CaptainAmerica.webp",
+            "X-men97_Colossus.webp",
+            "X-men97_Cyclops1.webp",
+            "X-men97_Cyclops2.webp",
+            "X-men97_Dazzler.webp",
+            "X-men97_Deathbird.webp",
+            "X-men97_EmmaFrost.webp",
+            "X-men97_Forge.webp",
+            "X-men97_Gambit.webp",
+            "X-men97_GoblinQueen.webp",
+            "X-men97_Jubilee.webp",
+            "X-men97_Juggernaut.webp",
+            "X-men97_LadyDeathstrike.webp",
+            "X-men97_LilandraNeramani.webp",
+            "X-men97_Magneto1.webp",
+            "X-men97_Magneto2.webp",
+            "X-men97_MaryJane.webp",
+            "X-men97_Mojo.webp",
+            "X-men97_Morph1.webp",
+            "X-men97_Morph2.webp",
+            "X-men97_MrSinister.webp",
+            "X-men97_NathanSummers.webp",
+            "X-men97_Nightcrawler.webp",
+            "X-men97_OmegaRed.webp",
+            "X-men97_Phoenix.webp",
+            "X-men97_Phoenix2.webp",
+            "X-men97_Psylocke.webp",
+            "X-men97_Quicksilver.webp",
+            "X-men97_Rogue1.webp",
+            "X-men97_Rogue2.webp",
+            "X-men97_Sentinel.webp",
+            "X-men97_SilverSamurai.webp",
+            "X-men97_Spider-Man1.webp",
+            "X-men97_Spider-Man2.webp",
+            "X-men97_Spiral.webp",
+            "X-men97_Storm1.webp",
+            "X-men97_Storm2.webp",
+            "X-men97_Sunspot.webp",
+            "X-men97_Wolverine1.webp",
+            "X-men97_Wolverine3.webp",
+            "X-men97_X-cutioner.webp"
+          ]
+        }
+      ]
+    }
+  ]
+}
