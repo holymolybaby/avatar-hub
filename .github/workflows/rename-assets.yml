@@ -1,21 +1,27 @@
 
-name: Preview asset renames
+name: Rename avatar assets
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Escribe YES para aplicar los renombramientos'
+        required: true
+        default: 'NO'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  preview:
+  rename:
+    if: inputs.confirm == 'YES'
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Preview proposed filenames
+      - name: Rename files safely
         run: |
           python - <<'PY'
           import os
@@ -37,25 +43,16 @@ jobs:
 
           def remove_collection_name(stem, folder):
               target = compact(folder)
-
-              if not target:
-                  return stem
-
               accumulated = ""
 
               for index, char in enumerate(stem):
                   accumulated += compact(char)
 
                   if accumulated == target:
-                      remainder = stem[index + 1:]
                       remainder = re.sub(
-                          r"^[\s._-]+", "", remainder
+                          r"^[\s._-]+", "", stem[index + 1:]
                       )
-
-                      if remainder.strip():
-                          return remainder
-
-                      return stem
+                      return remainder if remainder.strip() else stem
 
                   if not target.startswith(accumulated):
                       break
@@ -63,12 +60,8 @@ jobs:
               return stem
 
           def split_camel(text):
-              text = re.sub(
-                  r"([a-z])([A-Z])", r"\1 \2", text
-              )
-              text = re.sub(
-                  r"([A-Z])([A-Z][a-z])", r"\1 \2", text
-              )
+              text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+              text = re.sub(r"([A-Z])([A-Z][a-z])", r"\1 \2", text)
               return text
 
           for current, dirs, files in os.walk(ROOT):
@@ -80,61 +73,95 @@ jobs:
                       continue
 
                   folder = os.path.basename(current)
-
-                  # Remove the collection name from the filename.
                   new_stem = remove_collection_name(
                       stem.strip(), folder
                   )
 
-                  # Convert attached duplicate numbers.
-                  match = re.match(
-                      r"^(.*?)(\d+)$", new_stem
-                  )
+                  # Convert attached duplicate numbers:
+                  # Gojo2 -> Gojo (2)
+                  # Gojo3 -> Gojo (3)
+                  # Gojo1 -> Gojo
+                  match = re.match(r"^(.*?)([0-9]+)$", new_stem)
 
                   if match:
                       base = match.group(1).rstrip()
                       number = int(match.group(2))
 
-                      if number == 1:
-                          new_stem = base
-                      elif number >= 2:
-                          new_stem = f"{base} ({number})"
+                      if base and not base.endswith("("):
+                          if number == 1:
+                              new_stem = base
+                          elif number >= 2:
+                              new_stem = f"{base} ({number})"
 
-                  # Separate character names.
                   new_stem = split_camel(new_stem)
+                  new_stem = re.sub(r"[_-]+", " ", new_stem)
+                  new_stem = re.sub(r"\s+", " ", new_stem).strip()
 
-                  new_stem = re.sub(
-                      r"[_-]+", " ", new_stem
+                  new_path = os.path.join(
+                      current, new_stem + ext
                   )
-                  new_stem = re.sub(
-                      r"\s+", " ", new_stem
-                  ).strip()
-
-                  new_name = new_stem + ext
-                  new_path = os.path.join(current, new_name)
-
-                  destinations[new_path].append(old_path)
 
                   if old_path != new_path:
                       changes.append((old_path, new_path))
 
-          print("=== PREVIEW: NO FILES MODIFIED ===")
-          print(f"Files to rename: {len(changes)}")
+                  destinations[new_path.casefold()].append(
+                      (old_path, new_path)
+                  )
 
+          print("=== PROPOSED RENAMES ===")
           for old, new in sorted(changes):
               print(f"{old} -> {new}")
 
-          collisions = [
-              path for path, sources in destinations.items()
-              if len(sources) > 1
-          ]
+          old_paths = {old for old, new in changes}
+          collisions = []
+
+          for entries in destinations.values():
+              if len(entries) > 1:
+                  collisions.append(
+                      ("Multiple files target the same name", entries)
+                  )
+
+          for old, new in changes:
+              if os.path.exists(new) and new not in old_paths:
+                  collisions.append(
+                      ("Destination already exists", [(old, new)])
+                  )
 
           if collisions:
-              print("\n=== POSSIBLE NAME COLLISIONS ===")
-              for path in sorted(collisions):
-                  print(path)
-                  for source in destinations[path]:
-                      print("  from:", source)
+              print("\nERROR: COLLISIONS FOUND. NOTHING WAS RENAMED.")
+              for reason, entries in collisions:
+                  print(reason)
+                  for old, new in entries:
+                      print(f"  {old} -> {new}")
+              raise SystemExit(1)
 
-          print("\n=== END OF PREVIEW ===")
+          if not changes:
+              print("No files need renaming.")
+              raise SystemExit(0)
+
+          # First move every source to a temporary name.
+          temporary = []
+
+          for index, (old, new) in enumerate(changes):
+              temp = old + f".rename-temp-{index}"
+              os.rename(old, temp)
+              temporary.append((temp, new))
+
+          # Then move temporary files to their final names.
+          for temp, new in temporary:
+              os.rename(temp, new)
+
+          print(f"\nSUCCESS: {len(changes)} files renamed.")
           PY
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Rename avatar files"
+            git push
+          fi
