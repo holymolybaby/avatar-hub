@@ -21,24 +21,49 @@ jobs:
           from pathlib import Path
           import re
 
-          root = Path("assets")
-          deleted = []
+          prefixes = (
+              "X-men97_",
+              "NarutoShippuden_",
+              "Naruto_",
+          )
 
-          for path in root.rglob("*"):
+          for path in Path("assets").rglob("*"):
               if not path.is_file():
                   continue
 
-              name = path.name
-
               if (
-                  name.startswith("X-men97_")
-                  or re.search(r"\d+(?=\.[^.]+$)", name)
+                  path.name.startswith(prefixes)
+                  or re.search(r"\d+\.[^.]+$", path.name)
               ):
                   print(f"Deleting: {path}")
                   path.unlink()
-                  deleted.append(str(path))
+          PY
 
-          print(f"Total de archivos eliminados: {len(deleted)}")
+      - name: Rename folders
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+
+          renames = {
+              "LosSimpsons": "Los Simpson",
+              "4 Fantásticos": "Los 4 Fantásticos: Primeros pasos",
+          }
+
+          folders = sorted(
+              [p for p in Path("assets").rglob("*") if p.is_dir()],
+              key=lambda p: len(p.parts),
+              reverse=True
+          )
+
+          for folder in folders:
+              if folder.name in renames:
+                  destination = folder.with_name(renames[folder.name])
+
+                  if destination.exists():
+                      print(f"CONFLICT: {destination} ya existe. No se renombró {folder}")
+                  else:
+                      folder.rename(destination)
+                      print(f"Renamed: {folder} -> {destination}")
           PY
 
       - name: Commit changes
@@ -48,8 +73,8 @@ jobs:
 
           if git status --short assets | grep -q .; then
             git add -A assets
-            git commit -m "Clean obsolete asset filenames"
+            git commit -m "Clean asset filenames and rename folders"
             git push
           else
-            echo "No matching files found."
+            echo "No changes found."
           fi
